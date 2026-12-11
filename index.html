@@ -1,0 +1,1007 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0e1014">
+<title>🍅 Pomodoro</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍅</text></svg>">
+<script>
+  (function(){
+    var theme = null;
+    try { theme = JSON.parse(localStorage.getItem("pomodoro.theme")); } catch (e) {}
+    if (theme !== "light" && theme !== "dark") {
+      theme = (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) ? "light" : "dark";
+    }
+    document.documentElement.dataset.theme = theme;
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", theme === "light" ? "#f6f3ed" : "#0e1014");
+  })();
+</script>
+<style>
+  :root{
+    --bg:#0e1014;
+    --bg-glow:#1a2030;
+    --card:#161920;
+    --card-2:#1e222b;
+    --line:#2a2f3a;
+    --text:#eef0f5;
+    --muted:#8a93a5;
+    --ring-track:rgba(255,255,255,.06);
+    --dot:#2c313c;
+    --dot-border:#4a5262;
+    --chip:rgba(255,255,255,.045);
+    --hover:#232833;
+    --soft:rgba(255,255,255,.025);
+    --card-sheen:rgba(255,255,255,.022);
+    --overlay:rgba(5,7,10,.62);
+    --toast-bg:#232833;
+    --toast-line:#333a47;
+    --danger:#ff7a6b;
+    --danger-soft:rgba(255,107,74,.1);
+    --ink:#10151b;
+    --shadow:rgba(0,0,0,.95);
+    --accent:#ff6b4a;
+    --accent-soft:rgba(255,107,74,.13);
+    --accent-text:#ff6b4a;
+    --radius:22px;
+  }
+  body[data-mode="short"]{ --accent:#33d69f; --accent-soft:rgba(51,214,159,.12); --accent-text:#33d69f; --bg-glow:#12241e; }
+  body[data-mode="long"]{ --accent:#5b9dff; --accent-soft:rgba(91,157,255,.13); --accent-text:#5b9dff; --bg-glow:#131c2d; }
+
+  /* ---------- Tema claro ---------- */
+  html[data-theme="light"]{
+    --bg:#f6f3ed;
+    --bg-glow:#ffe7de;
+    --card:#fffdfa;
+    --card-2:#f2eee7;
+    --line:#e4dfd6;
+    --text:#1b1e25;
+    --muted:#5c6472;
+    --ring-track:rgba(0,0,0,.08);
+    --dot:#ded8cf;
+    --dot-border:#c2bab0;
+    --chip:rgba(0,0,0,.05);
+    --hover:#ece7df;
+    --soft:rgba(0,0,0,.03);
+    --card-sheen:rgba(0,0,0,.014);
+    --overlay:rgba(58,52,45,.38);
+    --toast-bg:#fffdfa;
+    --toast-line:#e4dfd6;
+    --danger:#d9371f;
+    --danger-soft:rgba(217,55,31,.08);
+    --shadow:rgba(80,66,52,.22);
+    --accent:#e9502f;
+    --accent-soft:rgba(233,80,47,.12);
+    --accent-text:#ad3418;
+  }
+  html[data-theme="light"] body[data-mode="short"]{ --accent:#0e9d76; --accent-soft:rgba(14,157,118,.13); --accent-text:#0a6b4f; --bg-glow:#ddf5ea; }
+  html[data-theme="light"] body[data-mode="long"]{ --accent:#3d7ff0; --accent-soft:rgba(61,127,240,.13); --accent-text:#1b56ad; --bg-glow:#e3edff; }
+
+  *{ box-sizing:border-box; }
+  html{ background:var(--bg); }
+  html,body{ min-height:100%; }
+  body{
+    margin:0;
+    background:
+      radial-gradient(900px 480px at 50% -160px, var(--bg-glow) 0%, transparent 70%),
+      var(--bg);
+    background-attachment:fixed;
+    color:var(--text);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,Ubuntu,sans-serif;
+    display:flex;
+    flex-direction:column;
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+    transition:background .5s ease, color .3s ease;
+  }
+  button{ font-family:inherit; }
+  button:focus-visible, input:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+  input:focus{ border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
+
+  /* ---------- Barra superior ---------- */
+  .topbar{
+    width:100%; max-width:1080px; margin:0 auto;
+    padding:26px 24px 4px;
+    display:flex; align-items:center; justify-content:space-between;
+    gap:14px; flex-wrap:wrap;
+  }
+  .brand{ display:flex; align-items:center; gap:12px; }
+  .brand .logo{
+    width:44px; height:44px; border-radius:14px;
+    display:grid; place-items:center;
+    background:var(--accent-soft); font-size:22px;
+    transition:background .4s;
+  }
+  .brand h1{ margin:0; font-size:20px; letter-spacing:-.02em; }
+  .brand p{ margin:2px 0 0; font-size:12.5px; color:var(--muted); }
+  .top-actions{ display:flex; align-items:center; gap:10px; }
+  .today-stats{
+    font-size:13px; color:var(--muted);
+    background:var(--card); border:1px solid var(--line);
+    padding:8px 13px; border-radius:999px; white-space:nowrap;
+    font-variant-numeric:tabular-nums;
+  }
+  .icon-btn{
+    width:42px; height:42px; display:grid; place-items:center;
+    border-radius:13px; background:var(--card); border:1px solid var(--line);
+    color:var(--text); font-size:16px; cursor:pointer;
+    transition:background .15s, transform .15s;
+  }
+  .icon-btn:hover{ background:var(--hover); transform:translateY(-1px); }
+  .theme-toggle{
+    display:flex; gap:2px; padding:3px;
+    background:var(--card); border:1px solid var(--line);
+    border-radius:999px;
+  }
+  .theme-btn{
+    width:34px; height:30px; display:grid; place-items:center;
+    border:0; border-radius:999px; background:transparent;
+    color:var(--muted); cursor:pointer;
+    transition:background .18s, color .18s;
+  }
+  .theme-btn:hover{ color:var(--text); }
+  .theme-btn.active{ background:var(--accent-soft); color:var(--accent-text); }
+  .theme-btn svg{ width:15px; height:15px; display:block; }
+
+  /* ---------- Layout ---------- */
+  .layout{
+    width:100%; max-width:1080px; margin:16px auto 0;
+    padding:0 24px 20px;
+    display:grid;
+    grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);
+    gap:20px; align-items:start;
+    flex:1;
+  }
+  @media (max-width:880px){ .layout{ grid-template-columns:1fr; } }
+
+  .card{
+    background:linear-gradient(180deg, var(--card-sheen), transparent 45%), var(--card);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    box-shadow:0 24px 60px -42px var(--shadow);
+    transition:background-color .3s ease, border-color .3s ease;
+  }
+
+  /* ---------- Tarjeta del temporizador ---------- */
+  .timer-card{ padding:22px 22px 20px; display:flex; flex-direction:column; align-items:center; }
+  .modes{
+    display:flex; justify-content:center; flex-wrap:wrap; gap:4px;
+    background:var(--card-2); border:1px solid var(--line);
+    padding:4px; border-radius:999px; margin-bottom:10px;
+  }
+  .mode-btn{
+    border:0; background:transparent; color:var(--muted);
+    padding:9px 15px; border-radius:999px;
+    font-size:13px; font-weight:600; cursor:pointer;
+    transition:background .18s, color .18s;
+    white-space:nowrap;
+  }
+  .mode-btn:hover{ color:var(--text); }
+  .mode-btn.active{ background:var(--accent-soft); color:var(--accent-text); }
+  @media (max-width:400px){ .mode-btn{ padding:8px 10px; font-size:12px; } }
+
+  .ring-wrap{ position:relative; width:min(360px,84vw); aspect-ratio:1; margin:14px 0 4px; }
+  .ring{ width:100%; height:100%; transform:rotate(-90deg); }
+  .ring-bg{ fill:none; stroke:var(--ring-track); stroke-width:9; }
+  .ring-progress{
+    fill:none; stroke:var(--accent); stroke-width:9; stroke-linecap:round;
+    transition:stroke-dashoffset .25s linear, stroke .4s ease;
+  }
+  .ring-content{
+    position:absolute; inset:0; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:2px; pointer-events:none;
+  }
+  .mode-label{
+    text-transform:uppercase; letter-spacing:.18em;
+    font-size:12px; font-weight:700; color:var(--accent-text);
+    transition:color .4s;
+  }
+  .time{
+    font-size:clamp(42px,9vw,64px); font-weight:700;
+    letter-spacing:-.02em; line-height:1.05;
+    font-variant-numeric:tabular-nums;
+  }
+  .cycle-label{ font-size:12.5px; color:var(--muted); margin-top:2px; }
+
+  .dots{ display:flex; gap:8px; margin:8px 0 18px; }
+  .dot{
+    width:9px; height:9px; border-radius:50%;
+    background:var(--dot); border:1px solid var(--line);
+    transition:background .25s, border-color .25s, box-shadow .25s;
+  }
+  .dot.filled{ background:var(--accent); border-color:var(--accent); box-shadow:0 0 10px var(--accent-soft); }
+
+  .controls{ display:flex; align-items:center; gap:12px; }
+  .btn{
+    border:1px solid var(--line); background:var(--card-2); color:var(--text);
+    border-radius:14px; cursor:pointer; font-weight:600;
+    display:inline-flex; align-items:center; justify-content:center; gap:8px;
+    transition:transform .15s, filter .15s, background .15s, color .15s;
+  }
+  .btn.primary{
+    background:var(--accent); border-color:transparent; color:var(--ink);
+    padding:14px 34px; font-size:15.5px; min-width:172px;
+    box-shadow:0 10px 26px -12px var(--accent);
+  }
+  .btn.primary:hover{ filter:brightness(1.06); transform:translateY(-1px); }
+  .btn.primary:active{ transform:translateY(0); }
+  .btn.ghost{ width:52px; height:52px; font-size:18px; color:var(--muted); }
+  .btn.ghost:hover{ color:var(--text); background:var(--hover); }
+  .btn.small{ padding:10px 16px; font-size:13.5px; border-radius:12px; min-width:auto; }
+  .btn.secondary{ padding:12px 18px; font-size:13.5px; }
+  .hint{ color:var(--muted); font-size:11.5px; margin:14px 0 0; text-align:center; }
+
+  /* ---------- Tarjeta de tareas ---------- */
+  .tasks-card{ padding:22px; display:flex; flex-direction:column; }
+  .tasks-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
+  .tasks-head h2{ margin:0; font-size:15.5px; letter-spacing:-.01em; }
+  .pill{
+    background:var(--card-2); border:1px solid var(--line);
+    padding:3px 10px; border-radius:999px; font-size:12px; color:var(--muted);
+    font-variant-numeric:tabular-nums;
+  }
+  .add-form{ display:grid; grid-template-columns:1fr 58px auto; gap:8px; margin-bottom:12px; }
+  input[type="text"], input[type="number"]{
+    background:var(--card-2); border:1px solid var(--line); color:var(--text);
+    border-radius:12px; padding:11px 12px; font-size:13.5px;
+    font-family:inherit; outline:none; min-width:0;
+    transition:border-color .15s, box-shadow .15s;
+  }
+  input[type="number"]{ text-align:center; -moz-appearance:textfield; }
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button{ -webkit-appearance:none; margin:0; }
+  input::placeholder{ color:var(--muted); opacity:.75; }
+
+  .task-list{
+    list-style:none; margin:0; padding:0 2px 0 0;
+    display:flex; flex-direction:column; gap:5px;
+    max-height:340px; overflow-y:auto;
+  }
+  .task-list::-webkit-scrollbar{ width:8px; }
+  .task-list::-webkit-scrollbar-thumb{ background:var(--line); border-radius:8px; }
+  .task{
+    display:flex; align-items:center; gap:8px;
+    padding:9px 10px 9px 12px; border-radius:13px;
+    border:1px solid transparent;
+    transition:background .15s, border-color .15s;
+  }
+  .task:hover{ background:var(--card-2); }
+  .task.active{ background:var(--accent-soft); border-color:var(--line); }
+  .task.done .task-text{ text-decoration:line-through; color:var(--muted); }
+  .task-main{
+    flex:1; min-width:0; display:flex; align-items:center; gap:10px;
+    background:none; border:0; color:inherit; font:inherit;
+    text-align:left; cursor:pointer; padding:2px 0;
+  }
+  .task-dot{
+    width:9px; height:9px; border-radius:50%; flex:none;
+    border:1.5px solid var(--dot-border);
+    transition:background .2s, border-color .2s, box-shadow .2s;
+  }
+  .task.active .task-dot{ background:var(--accent); border-color:var(--accent); box-shadow:0 0 8px var(--accent-soft); }
+  .task-text{ font-size:13.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .task-count{
+    font-size:11.5px; color:var(--muted);
+    background:var(--chip); border-radius:999px;
+    padding:2px 8px; font-variant-numeric:tabular-nums; flex:none;
+  }
+  .task-del{
+    width:26px; height:26px; flex:none; border:0; border-radius:8px;
+    background:none; color:var(--muted); cursor:pointer; font-size:12px;
+    opacity:0; transition:opacity .15s, color .15s, background .15s;
+  }
+  .task:hover .task-del{ opacity:1; }
+  .task-del:hover{ color:var(--danger); background:var(--danger-soft); }
+  @media (hover:none){ .task-del{ opacity:.55; } }
+  .empty{ color:var(--muted); font-size:13px; text-align:center; padding:18px 10px; margin:0; }
+  .tip{
+    margin-top:16px; padding:12px 14px;
+    background:var(--soft); border:1px dashed var(--line);
+    border-radius:14px; font-size:12.5px; color:var(--muted); line-height:1.5;
+  }
+  .tip strong{ display:block; color:var(--text); font-size:12px; margin-bottom:2px; }
+  .tip p{ margin:0; }
+
+  .foot{ text-align:center; color:var(--muted); font-size:11.5px; padding:6px 20px 26px; }
+
+  /* ---------- Modal de ajustes ---------- */
+  .modal{
+    position:fixed; inset:0; z-index:60;
+    display:grid; place-items:center; padding:18px;
+    background:var(--overlay);
+    -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
+  }
+  .modal[hidden]{ display:none; }
+  .modal-panel{
+    width:min(460px,100%); max-height:90vh; overflow-y:auto;
+    background:var(--card); border:1px solid var(--line);
+    border-radius:20px; padding:22px;
+    box-shadow:0 40px 80px -30px var(--shadow);
+  }
+  .modal-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; }
+  .modal-head h2{ margin:0; font-size:17px; }
+  .settings-grid{ display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:6px; }
+  .field{ display:flex; flex-direction:column; gap:6px; font-size:12px; color:var(--muted); font-weight:600; }
+  .field input{ width:100%; }
+  .switch-row{
+    display:flex; align-items:center; justify-content:space-between; gap:14px;
+    padding:12px 2px; border-top:1px solid var(--line);
+    font-size:13.5px; color:var(--text); cursor:pointer;
+  }
+  .switch-row input{ width:18px; height:18px; accent-color:var(--accent); cursor:pointer; flex:none; }
+  .modal-actions{ display:flex; gap:10px; justify-content:flex-end; margin-top:18px; }
+
+  /* ---------- Notificación ---------- */
+  .toast{
+    position:fixed; left:50%; bottom:26px; z-index:70;
+    transform:translate(-50%,12px);
+    background:var(--toast-bg); color:var(--text);
+    border:1px solid var(--toast-line); border-radius:14px;
+    padding:12px 18px; font-size:13.5px; text-align:center;
+    box-shadow:0 20px 40px -20px #000;
+    opacity:0; pointer-events:none;
+    transition:opacity .22s, transform .22s;
+    max-width:calc(100% - 32px);
+  }
+  .toast.show{ opacity:1; transform:translate(-50%,0); }
+
+  @media (prefers-reduced-motion:reduce){
+    *{ transition-duration:.01ms !important; animation-duration:.01ms !important; }
+  }
+</style>
+</head>
+<body data-mode="focus">
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">🍅</span>
+      <div>
+        <h1>Pomodoro</h1>
+        <p>Enfócate. Descansa. Repite.</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <div class="today-stats" id="todayStats">Hoy: 0 🍅 · 0 min</div>
+      <div class="theme-toggle" role="group" aria-label="Tema de la página">
+        <button class="theme-btn" type="button" data-theme="light" title="Tema claro" aria-label="Tema claro">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path>
+          </svg>
+        </button>
+        <button class="theme-btn" type="button" data-theme="dark" title="Tema oscuro" aria-label="Tema oscuro">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+      </div>
+      <button class="icon-btn" id="settingsBtn" title="Ajustes" aria-label="Ajustes">⚙️</button>
+    </div>
+  </header>
+
+  <main class="layout">
+
+    <section class="card timer-card">
+      <div class="modes" role="tablist" aria-label="Tipo de intervalo">
+        <button class="mode-btn active" data-mode="focus" role="tab" aria-selected="true">Enfoque</button>
+        <button class="mode-btn" data-mode="short" role="tab" aria-selected="false">Descanso corto</button>
+        <button class="mode-btn" data-mode="long" role="tab" aria-selected="false">Descanso largo</button>
+      </div>
+
+      <div class="ring-wrap">
+        <svg class="ring" viewBox="0 0 300 300" aria-hidden="true">
+          <circle class="ring-bg" cx="150" cy="150" r="132"></circle>
+          <circle class="ring-progress" id="ringProgress" cx="150" cy="150" r="132"
+                  stroke-dasharray="829.38" stroke-dashoffset="829.38"></circle>
+        </svg>
+        <div class="ring-content">
+          <div class="mode-label" id="modeLabel">Enfoque</div>
+          <div class="time" id="timeDisplay">25:00</div>
+          <div class="cycle-label" id="cycleLabel">Pomodoro 1 de 4</div>
+        </div>
+      </div>
+
+      <div class="dots" id="dots" aria-hidden="true"></div>
+
+      <div class="controls">
+        <button class="btn ghost" id="resetBtn" title="Reiniciar (R)" aria-label="Reiniciar">↺</button>
+        <button class="btn primary" id="startBtn">Iniciar</button>
+        <button class="btn ghost" id="skipBtn" title="Saltar al siguiente intervalo" aria-label="Saltar">⏭</button>
+      </div>
+      <p class="hint">Espacio: iniciar/pausar · R: reiniciar</p>
+    </section>
+
+    <section class="card tasks-card">
+      <div class="tasks-head">
+        <h2>Tareas de hoy</h2>
+        <span class="pill" id="taskCount">0</span>
+      </div>
+
+      <form class="add-form" id="addForm">
+        <input id="taskInput" type="text" placeholder="¿En qué vas a trabajar?" maxlength="120" autocomplete="off" aria-label="Nueva tarea">
+        <input id="estimateInput" type="number" min="1" max="20" step="1" value="1" title="Pomodoros estimados" aria-label="Pomodoros estimados">
+        <button type="submit" class="btn primary small">Añadir</button>
+      </form>
+
+      <ul class="task-list" id="taskList"></ul>
+      <p class="empty" id="emptyTasks">Añade una tarea y empieza tu primer pomodoro.</p>
+
+      <div class="tip">
+        <strong>Consejo</strong>
+        <p>Una sola tarea por pomodoro. Si aparece otra idea, apúntala y sigue con lo que estabas.</p>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="foot">Basado en la técnica Pomodoro de Francesco Cirillo · Tus datos se guardan solo en este navegador</footer>
+
+  <!-- Ajustes -->
+  <div class="modal" id="settingsModal" hidden>
+    <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <div class="modal-head">
+        <h2 id="settingsTitle">Ajustes</h2>
+        <button class="icon-btn" id="closeSettings" aria-label="Cerrar">✕</button>
+      </div>
+
+      <div class="settings-grid">
+        <label class="field">Enfoque (min)<input id="setFocus" type="number" min="1" max="180" step="1"></label>
+        <label class="field">Descanso corto (min)<input id="setShort" type="number" min="1" max="60" step="1"></label>
+        <label class="field">Descanso largo (min)<input id="setLong" type="number" min="1" max="120" step="1"></label>
+        <label class="field">Pomodoros por ciclo<input id="setLongEvery" type="number" min="2" max="12" step="1"></label>
+      </div>
+
+      <label class="switch-row"><span>Iniciar descansos automáticamente</span><input id="setAutoBreak" type="checkbox"></label>
+      <label class="switch-row"><span>Iniciar enfoque automáticamente</span><input id="setAutoWork" type="checkbox"></label>
+      <label class="switch-row"><span>Sonido al terminar</span><input id="setSound" type="checkbox"></label>
+
+      <div class="modal-actions">
+        <button class="btn secondary" id="cancelSettings">Cancelar</button>
+        <button class="btn primary small" id="saveSettings">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------- Utilidades ---------- */
+  const $ = (id) => document.getElementById(id);
+  const MODES = {
+    focus: { label: "Enfoque" },
+    short: { label: "Descanso corto" },
+    long:  { label: "Descanso largo" }
+  };
+  const DEFAULTS = {
+    focus: 25, short: 5, long: 15, longEvery: 4,
+    autoBreak: true, autoWork: false, sound: true
+  };
+  const RING_R = 132;
+  const RING_C = 2 * Math.PI * RING_R;
+
+  const store = {
+    get(key, fallback){
+      try {
+        const raw = localStorage.getItem(key);
+        if (raw === null) return fallback;
+        return JSON.parse(raw);
+      } catch (e) { return fallback; }
+    },
+    set(key, value){
+      try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+    }
+  };
+
+  function uid(){
+    if (window.crypto && typeof crypto.randomUUID === "function") return crypto.randomUUID();
+    return "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  }
+  function todayKey(){
+    const d = new Date();
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+  function clampInt(value, min, max, fallback){
+    const n = parseInt(value, 10);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.min(max, Math.max(min, n));
+  }
+  function fmt(ms){
+    const total = Math.max(0, Math.ceil(ms / 1000));
+    const m = Math.floor(total / 60);
+    const s = total % 60;
+    return String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+  }
+
+  /* ---------- Estado ---------- */
+  let settings = Object.assign({}, DEFAULTS, store.get("pomodoro.settings", {}));
+  settings.focus     = clampInt(settings.focus, 1, 180, DEFAULTS.focus);
+  settings.short     = clampInt(settings.short, 1, 60, DEFAULTS.short);
+  settings.long      = clampInt(settings.long, 1, 120, DEFAULTS.long);
+  settings.longEvery = clampInt(settings.longEvery, 2, 12, DEFAULTS.longEvery);
+  settings.autoBreak = !!settings.autoBreak;
+  settings.autoWork  = !!settings.autoWork;
+  settings.sound     = !!settings.sound;
+
+  let tasks = store.get("pomodoro.tasks", []);
+  if (!Array.isArray(tasks)) tasks = [];
+  tasks = tasks
+    .filter((t) => t && typeof t.text === "string")
+    .map((t) => ({
+      id: String(t.id || uid()),
+      text: t.text.slice(0, 120),
+      estimate: clampInt(t.estimate, 1, 20, 1),
+      done: clampInt(t.done, 0, 999, 0)
+    }));
+  let activeTaskId = store.get("pomodoro.active", null);
+  if (activeTaskId && !tasks.some((t) => t.id === activeTaskId)) activeTaskId = null;
+
+  let stats = store.get("pomodoro.stats", null);
+  if (!stats || stats.date !== todayKey()) {
+    stats = { date: todayKey(), pomodoros: 0, focusMinutes: 0 };
+  }
+  let cycleCount = clampInt(store.get("pomodoro.cycle", 0), 0, 99, 0);
+
+  let mode = "focus";
+  let running = false;
+  let totalMs = settings.focus * 60000;
+  let remainingMs = totalMs;
+  let endAt = 0;
+  let tickHandle = null;
+  let toastHandle = null;
+  let audioCtx = null;
+  let wakeLock = null;
+  let started = false;
+
+  /* ---------- Persistencia ---------- */
+  function saveSettings(){ store.set("pomodoro.settings", settings); }
+  function saveTasks(){
+    store.set("pomodoro.tasks", tasks);
+    store.set("pomodoro.active", activeTaskId);
+  }
+  function saveStats(){ store.set("pomodoro.stats", stats); }
+  function saveCycle(){ store.set("pomodoro.cycle", cycleCount); }
+
+  /* ---------- Tema claro / oscuro ---------- */
+  const THEME_KEY = "pomodoro.theme";
+  const themeMedia = window.matchMedia ? window.matchMedia("(prefers-color-scheme: light)") : null;
+
+  function storedTheme(){
+    const value = store.get(THEME_KEY, null);
+    return (value === "light" || value === "dark") ? value : null;
+  }
+  function applyTheme(next, persist){
+    document.documentElement.dataset.theme = next;
+    Array.prototype.forEach.call(document.querySelectorAll(".theme-btn"), function(btn){
+      const on = btn.dataset.theme === next;
+      btn.classList.toggle("active", on);
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", next === "light" ? "#f6f3ed" : "#0e1014");
+    if (persist) store.set(THEME_KEY, next);
+  }
+
+  applyTheme(document.documentElement.dataset.theme === "light" ? "light" : "dark", false);
+
+  Array.prototype.forEach.call(document.querySelectorAll(".theme-btn"), function(btn){
+    btn.addEventListener("click", function(){ applyTheme(btn.dataset.theme, true); });
+  });
+
+  if (themeMedia) {
+    const onSystemTheme = function(e){
+      if (!storedTheme()) applyTheme(e.matches ? "light" : "dark", false);
+    };
+    if (typeof themeMedia.addEventListener === "function") themeMedia.addEventListener("change", onSystemTheme);
+    else if (typeof themeMedia.addListener === "function") themeMedia.addListener(onSystemTheme);
+  }
+
+  /* ---------- Sonido ---------- */
+  function ensureAudio(){
+    try {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+    } catch (e) { audioCtx = null; }
+  }
+  function beep(freq, delay, duration, type){
+    if (!audioCtx) return;
+    const t0 = audioCtx.currentTime + delay;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type || "sine";
+    osc.frequency.setValueAtTime(freq, t0);
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.exponentialRampToValueAtTime(0.16, t0 + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(t0);
+    osc.stop(t0 + duration + 0.05);
+  }
+  function playChime(){
+    if (!settings.sound) return;
+    ensureAudio();
+    beep(660, 0, 0.25);
+    beep(880, 0.18, 0.30);
+    beep(1100, 0.38, 0.45);
+  }
+
+  /* ---------- Pantalla encendida ---------- */
+  async function requestWakeLock(){
+    try {
+      if (!("wakeLock" in navigator)) return;
+      if (document.visibilityState !== "visible") return;
+      if (wakeLock) return;
+      wakeLock = await navigator.wakeLock.request("screen");
+      wakeLock.addEventListener("release", function(){ wakeLock = null; });
+    } catch (e) { wakeLock = null; }
+  }
+  function releaseWakeLock(){
+    if (wakeLock) {
+      try { wakeLock.release(); } catch (e) {}
+      wakeLock = null;
+    }
+  }
+
+  /* ---------- Avisos ---------- */
+  function toast(message){
+    const el = $("toast");
+    el.textContent = message;
+    el.classList.add("show");
+    if (toastHandle) clearTimeout(toastHandle);
+    toastHandle = setTimeout(function(){ el.classList.remove("show"); }, 4200);
+  }
+
+  /* ---------- Render ---------- */
+  function durationFor(m){
+    if (m === "short") return settings.short * 60000;
+    if (m === "long") return settings.long * 60000;
+    return settings.focus * 60000;
+  }
+  function updateStartBtn(){
+    const btn = $("startBtn");
+    if (running) btn.textContent = "Pausar";
+    else if (remainingMs < totalMs) btn.textContent = "Continuar";
+    else btn.textContent = "Iniciar";
+    btn.classList.toggle("running", running);
+  }
+  function render(){
+    const every = settings.longEvery;
+
+    $("timeDisplay").textContent = fmt(remainingMs);
+    $("modeLabel").textContent = MODES[mode].label;
+
+    const progress = Math.max(0, Math.min(1, remainingMs / Math.max(totalMs, 1)));
+    $("ringProgress").style.strokeDasharray = String(RING_C);
+    $("ringProgress").style.strokeDashoffset = String(RING_C * progress);
+
+    if (mode === "focus") {
+      $("cycleLabel").textContent = "Pomodoro " + Math.min(cycleCount + 1, every) + " de " + every;
+    } else if (mode === "short") {
+      $("cycleLabel").textContent = "Descanso corto · " + Math.min(cycleCount, every) + " de " + every;
+    } else {
+      $("cycleLabel").textContent = "Ciclo completo · descansa bien";
+    }
+
+    const dots = $("dots");
+    if (dots.children.length !== every) {
+      dots.innerHTML = "";
+      for (let i = 0; i < every; i++) {
+        const d = document.createElement("span");
+        d.className = "dot";
+        dots.appendChild(d);
+      }
+    }
+    const filled = Math.min(cycleCount, every);
+    Array.prototype.forEach.call(dots.children, function(dot, i){
+      dot.classList.toggle("filled", i < filled);
+    });
+
+    $("todayStats").textContent = "Hoy: " + stats.pomodoros + " 🍅 · " + stats.focusMinutes + " min";
+    document.title = running ? fmt(remainingMs) + " · " + MODES[mode].label : "🍅 Pomodoro";
+    updateStartBtn();
+  }
+
+  function renderTasks(){
+    const list = $("taskList");
+    list.innerHTML = "";
+    $("emptyTasks").hidden = tasks.length > 0;
+    $("taskCount").textContent = String(tasks.length);
+
+    tasks.forEach(function(t){
+      const li = document.createElement("li");
+      li.className = "task";
+      if (t.id === activeTaskId) li.classList.add("active");
+      if (t.done >= t.estimate) li.classList.add("done");
+
+      const main = document.createElement("button");
+      main.type = "button";
+      main.className = "task-main";
+      main.title = (t.id === activeTaskId) ? "Quitar selección" : "Trabajar en esta tarea";
+
+      const dot = document.createElement("span");
+      dot.className = "task-dot";
+
+      const text = document.createElement("span");
+      text.className = "task-text";
+      text.textContent = t.text;
+
+      main.appendChild(dot);
+      main.appendChild(text);
+      main.addEventListener("click", function(){
+        activeTaskId = (activeTaskId === t.id) ? null : t.id;
+        saveTasks();
+        renderTasks();
+      });
+
+      const count = document.createElement("span");
+      count.className = "task-count";
+      count.textContent = t.done + "/" + t.estimate;
+      count.title = "Pomodoros completados / estimados";
+
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "task-del";
+      del.textContent = "✕";
+      del.title = "Eliminar tarea";
+      del.setAttribute("aria-label", "Eliminar " + t.text);
+      del.addEventListener("click", function(){
+        tasks = tasks.filter(function(x){ return x.id !== t.id; });
+        if (activeTaskId === t.id) activeTaskId = null;
+        saveTasks();
+        renderTasks();
+      });
+
+      li.appendChild(main);
+      li.appendChild(count);
+      li.appendChild(del);
+      list.appendChild(li);
+    });
+  }
+
+  /* ---------- Control del temporizador ---------- */
+  function setMode(next, autostart){
+    if (mode === "long" && next !== "long") {
+      cycleCount = 0;
+      saveCycle();
+    }
+    mode = next;
+    totalMs = durationFor(mode);
+    remainingMs = totalMs;
+    running = false;
+    started = false;
+    if (tickHandle) { clearInterval(tickHandle); tickHandle = null; }
+    document.body.dataset.mode = mode;
+
+    Array.prototype.forEach.call(document.querySelectorAll(".mode-btn"), function(btn){
+      const on = btn.dataset.mode === mode;
+      btn.classList.toggle("active", on);
+      btn.setAttribute("aria-selected", on ? "true" : "false");
+    });
+
+    render();
+    if (autostart) {
+      start();
+    } else {
+      releaseWakeLock();
+    }
+  }
+
+  function start(){
+    if (running) return;
+    if (remainingMs <= 0) remainingMs = totalMs;
+    running = true;
+    started = true;
+    endAt = Date.now() + remainingMs;
+    ensureAudio();
+    requestWakeLock();
+    if (tickHandle) clearInterval(tickHandle);
+    tickHandle = setInterval(tick, 200);
+    render();
+  }
+
+  function pause(){
+    if (!running) return;
+    remainingMs = Math.max(0, endAt - Date.now());
+    running = false;
+    endAt = 0;
+    if (tickHandle) { clearInterval(tickHandle); tickHandle = null; }
+    releaseWakeLock();
+    render();
+  }
+
+  function toggle(){
+    if (running) pause();
+    else start();
+  }
+
+  function resetTimer(){
+    if (running) pause();
+    remainingMs = totalMs;
+    started = false;
+    render();
+  }
+
+  function tick(){
+    if (!running) return;
+    remainingMs = endAt - Date.now();
+    if (remainingMs <= 0) {
+      remainingMs = 0;
+      render();
+      complete();
+      return;
+    }
+    render();
+  }
+
+  function complete(){
+    if (tickHandle) { clearInterval(tickHandle); tickHandle = null; }
+    running = false;
+    endAt = 0;
+    releaseWakeLock();
+
+    if (stats.date !== todayKey()) {
+      stats = { date: todayKey(), pomodoros: 0, focusMinutes: 0 };
+    }
+    playChime();
+
+    let next;
+    if (mode === "focus") {
+      stats.pomodoros += 1;
+      stats.focusMinutes += settings.focus;
+      cycleCount += 1;
+      saveStats();
+
+      if (activeTaskId) {
+        const t = tasks.find(function(x){ return x.id === activeTaskId; });
+        if (t) {
+          t.done = (t.done || 0) + 1;
+          saveTasks();
+          renderTasks();
+        }
+      }
+
+      if (cycleCount >= settings.longEvery) {
+        next = "long";
+        toast("¡Ciclo completo! Tómate un descanso largo 🎉");
+      } else {
+        next = "short";
+        toast("¡Pomodoro completado! Descansa un poco 🍅");
+      }
+      saveCycle();
+    } else {
+      next = "focus";
+      toast("Descanso terminado. ¡A por el siguiente pomodoro!");
+    }
+
+    setMode(next, next === "focus" ? settings.autoWork : settings.autoBreak);
+  }
+
+  /* ---------- Ajustes ---------- */
+  function openSettings(){
+    $("setFocus").value = settings.focus;
+    $("setShort").value = settings.short;
+    $("setLong").value = settings.long;
+    $("setLongEvery").value = settings.longEvery;
+    $("setAutoBreak").checked = settings.autoBreak;
+    $("setAutoWork").checked = settings.autoWork;
+    $("setSound").checked = settings.sound;
+    $("settingsModal").hidden = false;
+    setTimeout(function(){ $("setFocus").focus(); }, 30);
+  }
+  function closeSettings(){
+    $("settingsModal").hidden = true;
+  }
+  function saveSettingsFromForm(){
+    settings = {
+      focus: clampInt($("setFocus").value, 1, 180, settings.focus),
+      short: clampInt($("setShort").value, 1, 60, settings.short),
+      long: clampInt($("setLong").value, 1, 120, settings.long),
+      longEvery: clampInt($("setLongEvery").value, 2, 12, settings.longEvery),
+      autoBreak: $("setAutoBreak").checked,
+      autoWork: $("setAutoWork").checked,
+      sound: $("setSound").checked
+    };
+    saveSettings();
+
+    cycleCount = Math.min(cycleCount, settings.longEvery);
+    saveCycle();
+
+    if (!running) {
+      totalMs = durationFor(mode);
+      remainingMs = totalMs;
+    }
+
+    closeSettings();
+    render();
+  }
+
+  /* ---------- Eventos ---------- */
+  $("startBtn").addEventListener("click", toggle);
+  $("resetBtn").addEventListener("click", resetTimer);
+  $("skipBtn").addEventListener("click", function(){
+    if (running) pause();
+    if (mode === "focus") {
+      setMode("short", false);
+    } else {
+      setMode("focus", false);
+    }
+    toast("Sesión saltada");
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll(".mode-btn"), function(btn){
+    btn.addEventListener("click", function(){
+      const target = btn.dataset.mode;
+      if (target === mode) { resetTimer(); return; }
+      setMode(target, false);
+    });
+  });
+
+  $("addForm").addEventListener("submit", function(e){
+    e.preventDefault();
+    const text = $("taskInput").value.trim();
+    if (!text) return;
+    const estimate = clampInt($("estimateInput").value, 1, 20, 1);
+    tasks.push({ id: uid(), text: text, estimate: estimate, done: 0 });
+    if (!activeTaskId) activeTaskId = tasks[tasks.length - 1].id;
+    $("taskInput").value = "";
+    $("estimateInput").value = "1";
+    saveTasks();
+    renderTasks();
+    $("taskInput").focus();
+  });
+
+  $("settingsBtn").addEventListener("click", openSettings);
+  $("closeSettings").addEventListener("click", closeSettings);
+  $("cancelSettings").addEventListener("click", closeSettings);
+  $("saveSettings").addEventListener("click", saveSettingsFromForm);
+
+  $("settingsModal").addEventListener("click", function(e){
+    if (e.target === $("settingsModal")) closeSettings();
+  });
+
+  document.addEventListener("keydown", function(e){
+    const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : "";
+    if (tag === "input" || tag === "textarea" || tag === "select") return;
+
+    if (!$("settingsModal").hidden) {
+      if (e.key === "Escape") closeSettings();
+      return;
+    }
+    if (e.code === "Space" || e.key === " ") {
+      e.preventDefault();
+      toggle();
+    } else if (e.key === "r" || e.key === "R") {
+      resetTimer();
+    }
+  });
+
+  document.addEventListener("visibilitychange", function(){
+    if (document.visibilityState === "visible") {
+      if (running) {
+        requestWakeLock();
+        tick();
+      }
+    }
+  });
+  window.addEventListener("focus", function(){
+    if (running) tick();
+  });
+
+  /* ---------- Arranque ---------- */
+  $("ringProgress").style.strokeDasharray = String(RING_C);
+  document.body.dataset.mode = mode;
+  totalMs = durationFor(mode);
+  remainingMs = totalMs;
+  renderTasks();
+  render();
+})();
+</script>
+</body>
+</html>
